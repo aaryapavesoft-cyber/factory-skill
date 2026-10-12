@@ -17,7 +17,7 @@
 ## Quick start
 
 ```sh
-npx skills add Pytro001/factory-skill -g -a claude-code
+npx skills add AirsupHQ/factory-skill -g -a claude-code
 ```
 
 Then, in Claude Code:
@@ -81,10 +81,10 @@ The repository is the skill: a folder with a `SKILL.md` at its root.
 
 | | Command |
 |---|---|
-| skills CLI, for you | `npx skills add Pytro001/factory-skill -g -a claude-code` |
-| skills CLI, one project | `npx skills add Pytro001/factory-skill` |
-| git, for you | `git clone https://github.com/Pytro001/factory-skill.git ~/.claude/skills/factory` |
-| git, one project | `git clone https://github.com/Pytro001/factory-skill.git .claude/skills/factory` |
+| skills CLI, for you | `npx skills add AirsupHQ/factory-skill -g -a claude-code` |
+| skills CLI, one project | `npx skills add AirsupHQ/factory-skill` |
+| git, for you | `git clone https://github.com/AirsupHQ/factory-skill.git ~/.claude/skills/factory` |
+| git, one project | `git clone https://github.com/AirsupHQ/factory-skill.git .claude/skills/factory` |
 
 Claude Code picks up new skills in a running session; if the `skills` folder did not exist when the
 session started, run `/reload-skills`.
