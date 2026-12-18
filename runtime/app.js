@@ -30,6 +30,7 @@
     if (Q.get('seed')) spec.seed = Number(Q.get('seed'))
     if (Q.get('release')) spec.release = Q.get('release')
     const plan = FS.plan(spec)
+    FS.checks.validate(plan)
     const sim = new FS.Sim(plan)
     const film = Q.get('film') === '1'
     if (film) document.body.classList.add('fs-film')
@@ -155,12 +156,59 @@
       box.classList.add('on')
       box.innerHTML = `<button class="fs-close" data-a="close">close</button><div class="fs-lab">${esc(d.machine)}${d.batch > 1 ? ` · batch ${d.batch}` : ''}${S.I.pm > 1 ? ` · ${S.I.pm} units inside each` : ''}</div>
         <h3>${esc(d.name)}</h3><div class="note">${esc(d.note || '')}</div>
+        <div class="fs-live" id="fs-live"></div>
+        <div class="fs-checks" id="fs-checks"></div>
         <div class="fs-ctl"><label>Machines</label><div class="fs-step"><button data-a="m-">&minus;</button><b>${nPhys}</b><button data-a="m+" ${nPhys >= maxM ? 'disabled title="no more floor space"' : ''}>+</button></div><output>${fmt(capDay)}/d</output></div>
         <div class="fs-ctl"><label>Cycle time</label><input class="fs-range" type="range" data-a="ct" min="${(d.ct * 0.4).toFixed(2)}" max="${(d.ct * 1.6).toFixed(2)}" step="${(d.ct / 100).toFixed(3)}" value="${s.ct}"><output data-o="ct">${fmt(s.ct)} s</output></div>
         <div class="fs-ctl"><label>Buffer</label><input class="fs-range" type="range" data-a="buf" min="1" max="${Math.max(20, d.buffer * 3)}" step="1" value="${s.cap}"><output data-o="buf">${s.cap}</output></div>
         <div class="fs-formula">${esc(d.sizing)}${d.mtbf ? `<br>MTBF ${fmt(d.mtbf / 3600)} h · MTTR ${fmt(d.mttr / 60)} min · failures so far ${s.failures}` : ''}${d.yield < 1 ? `<br>yield ${(d.yield * 100).toFixed(1)} % · scrapped ${s.scrap}` : ''}</div>
         <div class="fs-fc" id="fs-fc"></div>`
       paintForecast()
+      paintLive()
+      paintChecks()
+    }
+
+    /* "Simulated readings": the unit-scope checks of the selected station for the last unit it finished */
+    const cxRow = (r, val, extra) => `<div class="fs-cx ${r.status}"><span>${esc(r.check.label)}</span><b>${val}</b><em>${extra || ''}</em></div>`
+    const CHECK = {
+      result: (r) => cxRow(r, r.value === 'pass' ? 'PASS' : 'FAIL'),
+      reading: (r) => cxRow(r, `${r.value} ${esc(r.check.unit || '')}`, r.check.min != null ? `${r.check.min}–${r.check.max}` : ''),
+      scan: (r) => cxRow(r, `<code>${esc(r.value)}</code>`, r.status === 'pass' ? 'matched' : ''),
+      note: (r) => cxRow(r, esc(r.value)),
+      text: (r) => cxRow(r, esc(r.value)), // unknown types still show their label and value
+    }
+    function paintChecks() {
+      const box = el('fs-checks')
+      if (!box || !app.sel) return
+      const d = plan.byId[app.sel]
+      if (!FS.checks.unitChecks(d).length) { box.innerHTML = ''; return }
+      const s = sim.st[app.sel], rec = s.recent && s.recent[s.recent.length - 1]
+      const key = rec ? rec.id + ':' + rec.t : 'none'
+      if (box.dataset.k === key) return // nothing new: leave the DOM alone
+      box.dataset.k = key
+      const head = `<div class="fs-lab">Simulated readings${rec ? ` · unit #${rec.id} · machine ${Math.floor(rec.sv / world.st[app.sel].I.pm) + 1}` : ''}</div>`
+      box.innerHTML = head + (rec ? FS.checks.evaluate(plan, d, rec).map((r) => (CHECK[r.check.type] || CHECK.text)(r)).join('') : '<div class="fs-cx"><span>no unit finished yet</span></div>')
+    }
+
+    /* live machine states and units inside the selected station; runs from paintHud (every 250 ms) */
+    function paintLive() {
+      const box = el('fs-live')
+      if (!box || !app.sel) return
+      const s = sim.st[app.sel], pm = world.st[app.sel].I.pm
+      const mchecks = FS.checks.machineChecks(plan.byId[app.sel])
+      const rank = { down: 3, busy: 2, blocked: 1 }
+      const label = { busy: 'busy', blocked: 'blocked', idle: 'starved', down: 'down' }
+      const color = { busy: COL.busy, blocked: COL.blocked, idle: COL.starved, down: COL.down }
+      let rows = '', total = 0
+      for (let k = 0; k * pm < s.servers.length; k++) {
+        const svs = s.servers.slice(k * pm, k * pm + pm)
+        const st = svs.reduce((a, x) => ((rank[x.state] || 0) > (rank[a] || 0) ? x.state : a), 'idle')
+        const units = svs.flatMap((x) => x.jobs.concat(x.out))
+        total += units.length
+        const ids = units.slice(0, 4).map((j) => '#' + j.id).join(' ') + (units.length > 4 ? ' …' : '')
+        rows += `<div class="fs-m"><i style="background:${color[st]}"></i><span>Machine ${k + 1}</span><b>${label[st]}</b><u>${units.length ? units.length + (units.length > 1 ? ' units ' : ' unit ') + ids : 'empty'}</u></div>` + mchecks.map((c) => `<div class="fs-mn">${esc(c.label)}: ${esc(FS.checks.machineValue(c, k))}</div>`).join('')
+      }
+      box.innerHTML = `<div class="fs-lab">Live · ${total} ${total === 1 ? 'unit' : 'units'} inside</div>` + rows
     }
     panel.addEventListener('click', (e) => {
       const a = e.target.dataset && e.target.dataset.a
@@ -321,6 +369,8 @@
           for (const i of r.querySelectorAll('i')) i.style.width = (w[i.dataset.k] * 100).toFixed(1) + '%'
         }
       }
+      paintLive()
+      paintChecks()
     }
 
     /* ---- clocks: real time, or stepped by a recorder */

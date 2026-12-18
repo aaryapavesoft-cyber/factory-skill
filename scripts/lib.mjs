@@ -9,10 +9,12 @@ export function loadSpecFile(specPath) {
   ctx.globalThis = ctx
   vm.createContext(ctx)
   vm.runInContext(fs.readFileSync(path.join(here, '../runtime/des.js'), 'utf8'), ctx)
+  vm.runInContext(fs.readFileSync(path.join(here, '../runtime/checks.js'), 'utf8'), ctx)
   let spec = null
   ctx.FactorySkill.define = (s) => { spec = s }
   vm.runInContext(fs.readFileSync(specPath, 'utf8'), ctx, { filename: specPath })
   if (!spec) throw new Error('the spec file must call FactorySkill.define({...})')
   const plan = ctx.FactorySkill.plan(spec)
+  ctx.FactorySkill.checks.validate(plan) // a malformed checks list fails the build, like any other spec error
   return { FS: ctx.FactorySkill, spec, plan }
 }

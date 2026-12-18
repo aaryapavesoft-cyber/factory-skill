@@ -23,7 +23,15 @@ FactorySkill.define({
     { id: 'shell', name: 'Hub shell turning', machine: 'cnc', ct: 180, cv: 0.05, buffer: 6, mtbf: 8 * 3600, mttr: 30 * 60, stage: 'shell', input: 'billet', note: 'cast A356 shell, bearing seats and spoke flanges' },
     // join and finish
     { id: 'assy', name: 'Motor assembly', machine: 'bench', ct: 95, cv: 0.15, buffer: 6, after: ['varnish', 'magnetize', 'shell'], stage: 'motor', operators: 1, note: 'shaft, bearings, hall sensors, cable, axle seal' },
-    { id: 'eol', name: 'End of line test', machine: 'tester', ct: 62, cv: 0.06, buffer: 8, mtbf: 10 * 3600, mttr: 15 * 60, after: ['assy'], stage: 'motor', yield: 0.985, note: 'back EMF, hipot, hall timing, noise' },
+    { id: 'eol', name: 'End of line test', machine: 'tester', ct: 62, cv: 0.06, buffer: 8, mtbf: 10 * 3600, mttr: 15 * 60, after: ['assy'], stage: 'motor', yield: 0.985, note: 'back EMF, hipot, hall timing, noise',
+      // checks shown in the inspector; limits and sim values are illustrative, not measured
+      checks: [
+        { id: 'machine', type: 'note', scope: 'machine', label: 'Machine', value: ['New Machine', 'Existing Machine'] },
+        { id: 'verdict', type: 'result', label: 'EOL verdict' },
+        { id: 'torque', type: 'reading', label: 'Peak torque', unit: 'N·m', min: 30, max: 34, sim: { mean: 32, sd: 0.6 } },
+        { id: 'current', type: 'reading', label: 'No-load current', unit: 'A', min: 1.1, max: 1.6, sim: { mean: 1.35, sd: 0.08 } },
+        { id: 'serial', type: 'scan', label: 'Motor serial', sim: { format: 'EB-{seq:6}' } },
+      ] },
     { id: 'pack', name: 'Box + palletize', machine: 'packer', ct: 18, cv: 0.08, buffer: 10, after: ['eol'], stage: 'boxed' },
   ],
   stages: {

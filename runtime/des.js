@@ -321,7 +321,9 @@
       sv.done = sv.cycle
       const out = []
       for (const j of sv.jobs) {
-        if (s.yield < 1 && this.r() > s.yield) { s.scrap++; this.scrapped++; continue }
+        const scrapIt = s.yield < 1 && this.r() > s.yield
+        if (s.def.checks) this._record(s, sv, j, !scrapIt)
+        if (scrapIt) { s.scrap++; this.scrapped++; continue }
         j.stage = s.id
         out.push(j)
       }
@@ -331,6 +333,12 @@
       this._set(sv, 'blocked')
       this._push(sv)
       this._flush()
+    }
+    /* what happened to a unit at this station, for the inspector's checks (only stations that declare checks) */
+    _record(s, sv, j, pass) {
+      const a = s.recent || (s.recent = [])
+      a.push({ id: j.id, sv: sv.i, t: this.t, pass })
+      if (a.length > 8) a.shift()
     }
     _push(sv) {
       const s = sv.st

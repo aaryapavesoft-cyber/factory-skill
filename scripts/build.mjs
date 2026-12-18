@@ -32,6 +32,7 @@ const html = `<!doctype html>
 <body>
 <script>${js(read('vendor/three.bundle.js'))}</script>
 <script>${js(read('runtime/des.js'))}</script>
+<script>${js(read('runtime/checks.js'))}</script>
 <script>${js(read('runtime/look.js'))}</script>
 <script>${js(read('runtime/kit.js'))}</script>
 <script>${js(read('runtime/world.js'))}</script>
